@@ -118,6 +118,9 @@ async function rpc<T>(fnName: string, body: Record<string, unknown>): Promise<T>
   })
   if (!res.ok) {
     const txt = await res.text().catch(() => '')
+    if (txt.includes('TOO_MANY_ATTEMPTS')) {
+      throw new Error('TOO_MANY_ATTEMPTS')
+    }
     if (txt.includes('INVALID_PIN')) {
       throw new Error('INVALID_PIN')
     }

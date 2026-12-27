@@ -1,7 +1,9 @@
 -- ============================================================================
--- Едем Пермь — Статистика посещений для Telegram Mini App (Supabase SQL)
--- Выполните целиком в Supabase -> SQL Editor -> New Query -> Run
+-- Едем Пермь — Защищённая статистика посещений (Supabase SQL, Hardened)
+-- Выполните целиком в Supabase -> SQL Editor -> New Query -> Run (Run without RLS)
 -- ============================================================================
+
+create extension if not exists pgcrypto;
 
 -- 1. Таблица посещений
 create table if not exists public.app_visits (
@@ -19,25 +21,44 @@ create index if not exists idx_app_visits_created_at
 create index if not exists idx_app_visits_event_created
   on public.app_visits (event_type, created_at desc);
 
--- 2. Секретный PIN-код для доступа к панели статистики
---    ПОМЕНЯЙТЕ '59530' НА СВОЙ СЕКРЕТНЫЙ PIN-КОД перед запуском!
+create index if not exists idx_app_visits_visitor_created
+  on public.app_visits (visitor_id, event_type, created_at desc);
+
+-- 2. Хранилище bcrypt-хэша пароля/PIN владельца (в открытом виде не хранится)
 create table if not exists public.app_admin_config (
   id int primary key check (id = 1),
-  admin_pin text not null
+  admin_pin text,
+  admin_pin_hash text
 );
 
-insert into public.app_admin_config (id, admin_pin)
-values (1, '59530')
-on conflict (id) do update set admin_pin = excluded.admin_pin;
+alter table public.app_admin_config add column if not exists admin_pin_hash text;
 
--- 3. Включаем RLS и ЗАПРЕЩАЕМ прямое чтение/запись таблиц извне
+-- ЗАМЕНИТЕ 'ЗАМЕНИ_НА_СВОЙ_ПАРОЛЬ' на свой секретный PIN или пароль (от 6 символов)
+insert into public.app_admin_config (id, admin_pin, admin_pin_hash)
+values (1, null, crypt('ЗАМЕНИ_НА_СВОЙ_ПАРОЛЬ', gen_salt('bf', 10)))
+on conflict (id) do update
+  set admin_pin = null,
+      admin_pin_hash = excluded.admin_pin_hash;
+
+-- 3. Журнал неудачных попыток входа (защита от брутфорса)
+create table if not exists public.admin_auth_attempts (
+  id bigserial primary key,
+  attempted_at timestamptz not null default now()
+);
+
+create index if not exists idx_admin_auth_attempts_at
+  on public.admin_auth_attempts (attempted_at desc);
+
+-- 4. Закрываем прямой доступ к таблицам через RLS + REVOKE
 alter table public.app_visits enable row level security;
 alter table public.app_admin_config enable row level security;
+alter table public.admin_auth_attempts enable row level security;
 
-revoke all on public.app_visits from anon, authenticated;
-revoke all on public.app_admin_config from anon, authenticated;
+revoke all on public.app_visits from public, anon, authenticated;
+revoke all on public.app_admin_config from public, anon, authenticated;
+revoke all on public.admin_auth_attempts from public, anon, authenticated;
 
--- 4. Публичная RPC-функция записи визита / выбора маршрута
+-- 5. Публичная RPC-функция записи визита с защитой от спама и флуда
 create or replace function public.record_visit(
   p_visitor_id text,
   p_platform text default 'web',
@@ -67,15 +88,38 @@ declare
     when 'route_select' then 'route_select'
     else 'open'
   end;
+  v_cooldown interval := case when v_event = 'open' then interval '60 seconds' else interval '5 seconds' end;
+  v_recent_global int;
 begin
+  -- Антифлуд 1: глобальный лимит не более 120 записей в минуту (защита диска от спам-скриптов)
+  select count(*) into v_recent_global
+  from public.app_visits
+  where created_at >= now() - interval '1 minute';
+
+  if v_recent_global >= 120 then
+    return;
+  end if;
+
+  -- Антифлуд 2: не чаще 1 'open' в минуту и 1 'route_select' в 5 сек от одного пользователя
+  if exists (
+    select 1
+    from public.app_visits
+    where visitor_id = v_visitor
+      and event_type = v_event
+      and created_at >= now() - v_cooldown
+  ) then
+    return;
+  end if;
+
   insert into public.app_visits (visitor_id, platform, route_filter, event_type)
   values (v_visitor, v_platform, v_route, v_event);
 end;
 $$;
 
+revoke all on function public.record_visit(text, text, text, text) from public;
 grant execute on function public.record_visit(text, text, text, text) to anon, authenticated;
 
--- 5. Закрытая RPC-функция получения статистики (строго по PIN-коду, часовой пояс Перми UTC+5)
+-- 6. Закрытая RPC-функция чтения статистики (bcrypt + блокировка брутфорса + время Перми UTC+5)
 create or replace function public.get_visit_stats(
   p_pin text,
   p_period text default '7d'
@@ -86,7 +130,8 @@ security definer
 set search_path = public
 as $$
 declare
-  v_real_pin text;
+  v_pin_hash text;
+  v_failed_recent int;
   v_tz text := 'Asia/Yekaterinburg';
   v_now_local timestamp := now() at time zone v_tz;
   v_today_start timestamptz := (date_trunc('day', v_now_local) at time zone v_tz);
@@ -99,8 +144,21 @@ declare
   v_platforms jsonb;
   v_routes jsonb;
 begin
-  select admin_pin into v_real_pin from public.app_admin_config where id = 1;
-  if v_real_pin is null or coalesce(p_pin, '') <> v_real_pin then
+  -- Очищаем старые записи неудачных попыток (> 24 ч)
+  delete from public.admin_auth_attempts where attempted_at < now() - interval '24 hours';
+
+  -- Проверяем лимит неудачных попыток (макс. 5 за 15 минут)
+  select count(*) into v_failed_recent
+  from public.admin_auth_attempts
+  where attempted_at >= now() - interval '15 minutes';
+
+  if v_failed_recent >= 5 then
+    raise exception 'TOO_MANY_ATTEMPTS';
+  end if;
+
+  select admin_pin_hash into v_pin_hash from public.app_admin_config where id = 1;
+  if v_pin_hash is null or crypt(coalesce(p_pin, ''), v_pin_hash) <> v_pin_hash then
+    insert into public.admin_auth_attempts default values;
     raise exception 'INVALID_PIN';
   end if;
 
@@ -111,7 +169,6 @@ begin
     else v_week_start
   end;
 
-  -- Сводные KPI по окнам времени (только события 'open')
   select jsonb_build_object(
     'today', jsonb_build_object(
       'visits', count(*) filter (where created_at >= v_today_start),
@@ -139,7 +196,6 @@ begin
   from public.app_visits
   where event_type = 'open';
 
-  -- График для выбранного периода
   if p_period = '24h' then
     with buckets as (
       select generate_series(
@@ -222,7 +278,6 @@ begin
     from agg a;
 
   else
-    -- 7d (default)
     with buckets as (
       select generate_series(
         date_trunc('day', v_now_local) - interval '6 days',
@@ -253,7 +308,6 @@ begin
     left join agg a on a.bucket = b.bucket;
   end if;
 
-  -- Разбивка по платформам за выбранный период
   select coalesce(jsonb_agg(
     jsonb_build_object('platform', platform, 'count', cnt) order by cnt desc
   ), '[]'::jsonb)
@@ -265,7 +319,6 @@ begin
     group by platform
   ) p;
 
-  -- Популярные маршруты за выбранный период
   select coalesce(jsonb_agg(
     jsonb_build_object('route', route_filter, 'count', cnt) order by cnt desc
   ), '[]'::jsonb)
@@ -287,4 +340,5 @@ begin
 end;
 $$;
 
+revoke all on function public.get_visit_stats(text, text) from public;
 grant execute on function public.get_visit_stats(text, text) to anon, authenticated;

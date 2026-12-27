@@ -57,8 +57,12 @@ export function StatsPanelModal({ onClose }: { onClose: () => void }) {
       saveAdminPin(pin)
       setSelectedBarIdx(null)
     } catch (err) {
-      if (err instanceof Error && err.message === 'INVALID_PIN') {
-        setError('Неверный PIN-код')
+      if (err instanceof Error && err.message === 'TOO_MANY_ATTEMPTS') {
+        setError('Слишком много неверных попыток. Повторите через 15 минут.')
+        setShakePin(true)
+        window.setTimeout(() => setShakePin(false), 360)
+      } else if (err instanceof Error && err.message === 'INVALID_PIN') {
+        setError('Неверный пароль / PIN-код')
         setUnlockedPin('')
         saveAdminPin('')
         setShakePin(true)
@@ -265,10 +269,9 @@ export function StatsPanelModal({ onClose }: { onClose: () => void }) {
             <div style={{ display: 'flex', gap: 8 }}>
               <input
                 type="password"
-                inputMode="numeric"
                 value={pinInput}
                 onChange={e => setPinInput(e.target.value)}
-                placeholder="PIN-код"
+                placeholder="Пароль или PIN"
                 autoFocus
                 className={`stats-pin-input${shakePin ? ' shake' : ''}`}
               />
