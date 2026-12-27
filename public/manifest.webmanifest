@@ -1,0 +1,18 @@
+{
+  "name": "Едем Пермь",
+  "short_name": "Едем Пермь",
+  "description": "Отслеживание автобусов 530, 175 и 153 в реальном времени по ГЛОНАСС",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#E31E24",
+  "lang": "ru",
+  "icons": [
+    {
+      "src": "./icons/AppIcon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
