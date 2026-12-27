@@ -436,7 +436,7 @@ export const EdemMap = forwardRef<EdemMapHandle, EdemMapProps>(function EdemMap(
         lastFrame = nowMs
 
         const posAlpha = 1 - Math.exp(-dt * 2.4)
-        const courseAlpha = 1 - Math.exp(-dt * 5.0)
+        const courseAlpha = 1 - Math.exp(-dt * 3.6)
         const mapHeading = map.getBearing()
         const zoomScale = busZoomScaleForZoom(map.getZoom())
         const { tracks: trackMap, selectedBusId: selId, isSingleRouteFiltered: single } =
@@ -671,7 +671,6 @@ export const EdemMap = forwardRef<EdemMapHandle, EdemMapProps>(function EdemMap(
             } else {
               existingState.targetS = snap.s
             }
-            existingState.targetCourse = snap.bearing
             existingState.lastRawLat = bus.latitude
             existingState.lastRawLon = bus.longitude
             existingState.anchorTime = nowPerf
@@ -741,7 +740,11 @@ export const EdemMap = forwardRef<EdemMapHandle, EdemMapProps>(function EdemMap(
           latestRef.current.onSelectBus(bus.id)
         })
 
-        const marker = new maplibregl.Marker({ element: rootEl, anchor: 'center' })
+        const marker = new maplibregl.Marker({
+          element: rootEl,
+          anchor: 'center',
+          subpixelPositioning: true,
+        })
           .setLngLat([initLon, initLat])
           .addTo(map)
 
@@ -796,6 +799,7 @@ export const EdemMap = forwardRef<EdemMapHandle, EdemMapProps>(function EdemMap(
         element: el,
         anchor: 'bottom',
         offset: [0, 3],
+        subpixelPositioning: true,
       })
         .setLngLat([userLocation.lon, userLocation.lat])
         .addTo(map)

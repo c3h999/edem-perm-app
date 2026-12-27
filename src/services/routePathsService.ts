@@ -130,9 +130,9 @@ export function samplePointOnTrack(
     return { lat: pt[0], lon: pt[1], bearing: 0 }
   }
   const [lat, lon] = interpolateTrackCoords(s, track)
-  // Smooth road tangent over a 16m chord so curves never flicker between tiny vertices
-  const [pLat, pLon] = interpolateTrackCoords(s - 6, track)
-  const [nLat, nLon] = interpolateTrackCoords(s + 10, track)
+  // Smooth road tangent over a 24m chord so curves steer like silk with zero vertex jitter
+  const [pLat, pLon] = interpolateTrackCoords(s - 10, track)
+  const [nLat, nLon] = interpolateTrackCoords(s + 14, track)
 
   const mLat = 111132
   const mLon = 111320 * Math.max(Math.cos((lat * Math.PI) / 180), 0.1)
