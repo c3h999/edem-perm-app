@@ -52,12 +52,14 @@ interface SmoothedBusState {
   trackKey: string | null
   currentS: number
   targetS: number
+  lastGpsS: number
   currentLat: number
   currentLon: number
   targetLat: number
   targetLon: number
   currentCourse: number
   targetCourse: number
+  currentScale: number
   speedMps: number
   lastRawLat: number
   lastRawLon: number
@@ -450,8 +452,12 @@ export const EdemMap = forwardRef<EdemMapHandle, EdemMapProps>(function EdemMap(
 
           if (state.trackKey && trackMap[state.trackKey]) {
             const track = trackMap[state.trackKey]
-            if (state.signalFresh && state.speedMps > 0.9 && elapsedSec < 10) {
-              state.targetS = Math.min(state.targetS + state.speedMps * dt, track.length)
+            // Gentle decaying dead-reckoning capped within 110m of last real GPS fix
+            if (state.signalFresh && state.speedMps > 0.9 && elapsedSec < 9) {
+              const decay = Math.max(0, 1 - elapsedSec / 9)
+              const maxProjectedS = state.lastGpsS + 110
+              const nextS = state.targetS + state.speedMps * decay * 0.85 * dt
+              state.targetS = Math.min(nextS, maxProjectedS, track.length)
             }
             state.currentS += (state.targetS - state.currentS) * posAlpha
             state.currentS = Math.min(Math.max(state.currentS, 0), track.length)
@@ -466,8 +472,9 @@ export const EdemMap = forwardRef<EdemMapHandle, EdemMapProps>(function EdemMap(
             state.currentLat = lat
             state.currentLon = lon
           } else {
-            if (state.signalFresh && state.speedMps > 0.9 && elapsedSec < 10) {
-              const dist = state.speedMps * dt
+            if (state.signalFresh && state.speedMps > 0.9 && elapsedSec < 9) {
+              const decay = Math.max(0, 1 - elapsedSec / 9)
+              const dist = state.speedMps * decay * 0.85 * dt
               const rad = (state.targetCourse * Math.PI) / 180
               const latRad = (state.targetLat * Math.PI) / 180
               state.targetLat += ((dist * Math.cos(rad)) / earthRadius) * (180 / Math.PI)
@@ -492,10 +499,11 @@ export const EdemMap = forwardRef<EdemMapHandle, EdemMapProps>(function EdemMap(
           const phi = (relCourse * Math.PI) / 180
           const ox = Math.cos(phi) * laneOffset
           const oy = Math.sin(phi) * laneOffset
-          const effScale = isSelected ? Math.max(zoomScale, 0.86) * 1.12 : zoomScale
+          const targetScale = isSelected ? Math.max(zoomScale, 0.86) * 1.12 : zoomScale
+          state.currentScale += (targetScale - state.currentScale) * Math.min(1, dt * 14)
 
-          dom.innerEl.style.transform = `translate3d(${ox.toFixed(1)}px, ${oy.toFixed(1)}px, 0) scale(${effScale.toFixed(3)})`
-          dom.bodyRotEl.style.transform = `rotate(${relCourse.toFixed(1)}deg)`
+          dom.innerEl.style.transform = `translate3d(${ox.toFixed(2)}px, ${oy.toFixed(2)}px, 0) scale(${state.currentScale.toFixed(3)})`
+          dom.bodyRotEl.style.transform = `rotate(${relCourse.toFixed(2)}deg)`
         })
 
         rafId = requestAnimationFrame(frame)
@@ -644,20 +652,33 @@ export const EdemMap = forwardRef<EdemMapHandle, EdemMapProps>(function EdemMap(
 
         if (snap) {
           const keyChanged = existingState.trackKey !== snap.key
-          existingState.trackKey = snap.key
-          existingState.targetS = snap.s
-          if (keyChanged || Math.abs(snap.s - existingState.currentS) > 2000) {
+          if (keyChanged) {
+            existingState.trackKey = snap.key
             existingState.currentS = snap.s
+            existingState.targetS = snap.s
+            existingState.lastGpsS = snap.s
             existingState.currentCourse = snap.bearing
-          }
-          existingState.targetCourse = snap.bearing
-          if (moved) {
+            existingState.targetCourse = snap.bearing
+          } else if (moved) {
+            existingState.lastGpsS = snap.s
+            if (Math.abs(snap.s - existingState.currentS) > 2000) {
+              existingState.currentS = snap.s
+              existingState.targetS = snap.s
+              existingState.currentCourse = snap.bearing
+            } else if (snap.s < existingState.currentS && existingState.currentS - snap.s < 140 && speedMps > 1) {
+              // Dead-reckoning was slightly ahead of a delayed GPS ping — hold smoothly instead of reversing!
+              existingState.targetS = existingState.currentS
+            } else {
+              existingState.targetS = snap.s
+            }
+            existingState.targetCourse = snap.bearing
             existingState.lastRawLat = bus.latitude
             existingState.lastRawLon = bus.longitude
             existingState.anchorTime = nowPerf
+            existingState.targetLat = bus.latitude
+            existingState.targetLon = bus.longitude
           }
-          existingState.targetLat = bus.latitude
-          existingState.targetLon = bus.longitude
+          // When moved === false (same unchanged GPS packet), do NOT yank targetS backwards!
         } else {
           existingState.trackKey = null
           if (moved) {
@@ -740,12 +761,14 @@ export const EdemMap = forwardRef<EdemMapHandle, EdemMapProps>(function EdemMap(
           trackKey: snap?.key ?? null,
           currentS: initS,
           targetS: initS,
+          lastGpsS: initS,
           currentLat: initLat,
           currentLon: initLon,
           targetLat: bus.latitude,
           targetLon: bus.longitude,
           currentCourse: initCourse,
           targetCourse: initCourse,
+          currentScale: busZoomScaleForZoom(map.getZoom()),
           speedMps,
           lastRawLat: bus.latitude,
           lastRawLon: bus.longitude,

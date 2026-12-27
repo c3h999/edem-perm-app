@@ -520,7 +520,6 @@ button {
   align-items: center;
   justify-content: center;
   transform-origin: center center;
-  transition: transform 240ms var(--ease-bounce);
   will-change: transform;
 }
 

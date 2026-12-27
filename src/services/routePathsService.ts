@@ -102,14 +102,7 @@ export function projectOnTrack(
   return { s: bestS, dist: Math.sqrt(bestDistSq), bearing: bestBearing }
 }
 
-export function samplePointOnTrack(
-  s: number,
-  track: RouteTrack
-): { lat: number; lon: number; bearing: number } {
-  if (track.coords.length < 2) {
-    const pt = track.coords[0] ?? [58.22, 56.34]
-    return { lat: pt[0], lon: pt[1], bearing: 0 }
-  }
+function interpolateTrackCoords(s: number, track: RouteTrack): [number, number] {
   const clamped = Math.min(Math.max(s, 0), track.length)
   let lo = 0
   let hi = track.cum.length - 2
@@ -125,13 +118,26 @@ export function samplePointOnTrack(
     segLen > 1e-6 ? Math.min(Math.max((clamped - segStart) / segLen, 0), 1) : 0
   const a = track.coords[lo]
   const b = track.coords[lo + 1]
-  const lat = a[0] + (b[0] - a[0]) * frac
-  const lon = a[1] + (b[1] - a[1]) * frac
+  return [a[0] + (b[0] - a[0]) * frac, a[1] + (b[1] - a[1]) * frac]
+}
+
+export function samplePointOnTrack(
+  s: number,
+  track: RouteTrack
+): { lat: number; lon: number; bearing: number } {
+  if (track.coords.length < 2) {
+    const pt = track.coords[0] ?? [58.22, 56.34]
+    return { lat: pt[0], lon: pt[1], bearing: 0 }
+  }
+  const [lat, lon] = interpolateTrackCoords(s, track)
+  // Smooth road tangent over a 16m chord so curves never flicker between tiny vertices
+  const [pLat, pLon] = interpolateTrackCoords(s - 6, track)
+  const [nLat, nLon] = interpolateTrackCoords(s + 10, track)
 
   const mLat = 111132
   const mLon = 111320 * Math.max(Math.cos((lat * Math.PI) / 180), 0.1)
-  const dx = (b[1] - a[1]) * mLon
-  const dy = (b[0] - a[0]) * mLat
+  const dx = (nLon - pLon) * mLon
+  const dy = (nLat - pLat) * mLat
   const bearing = ((Math.atan2(dx, dy) * 180) / Math.PI + 360) % 360
   return { lat, lon, bearing }
 }
