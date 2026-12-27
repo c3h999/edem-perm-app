@@ -32,6 +32,7 @@ create table if not exists public.app_admin_config (
 );
 
 alter table public.app_admin_config add column if not exists admin_pin_hash text;
+alter table public.app_admin_config alter column admin_pin drop not null;
 
 -- ЗАМЕНИТЕ 'ЗАМЕНИ_НА_СВОЙ_ПАРОЛЬ' на свой секретный PIN или пароль (от 6 символов)
 insert into public.app_admin_config (id, admin_pin, admin_pin_hash)
