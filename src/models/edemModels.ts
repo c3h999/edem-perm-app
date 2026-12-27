@@ -108,37 +108,6 @@ export interface WeatherInfo {
 export type AppTab = 'map' | 'schedule' | 'settings'
 export type AppThemeOption = 'auto' | 'light' | 'dark'
 export type MapStyleOption = 'light' | 'dark' | 'hybrid'
-export type AppIconOption =
-  | 'AppIcon'
-  | 'AppIconNight'
-  | 'AppIconKama'
-  | 'AppIconNewYearRed'
-  | 'AppIconNewYearWinter'
-
-export interface AppIconDef {
-  id: AppIconOption
-  title: string
-  badge?: string
-  src: string
-}
-
-export const APP_ICON_OPTIONS: AppIconDef[] = [
-  { id: 'AppIcon', title: 'Пермский красный', src: './icons/AppIcon.png' },
-  { id: 'AppIconNight', title: 'Ночная Пермь', src: './icons/AppIconNight.png' },
-  { id: 'AppIconKama', title: 'Белая Пермь', src: './icons/AppIconKama.png' },
-  {
-    id: 'AppIconNewYearRed',
-    title: 'Новогодняя Красная',
-    badge: '❄️ Новый год',
-    src: './icons/AppIconNewYearRed.png',
-  },
-  {
-    id: 'AppIconNewYearWinter',
-    title: 'Новогодняя Ночь',
-    badge: '❄️ Новый год',
-    src: './icons/AppIconNewYearWinter.png',
-  },
-]
 
 export interface AppSettingsState {
   appTheme: AppThemeOption
@@ -149,7 +118,6 @@ export interface AppSettingsState {
   showMapTab: boolean
   showScheduleTab: boolean
   showTabLabels: boolean
-  selectedAppIcon: AppIconOption
 }
 
 export const DEFAULT_APP_SETTINGS: AppSettingsState = {
@@ -161,7 +129,6 @@ export const DEFAULT_APP_SETTINGS: AppSettingsState = {
   showMapTab: true,
   showScheduleTab: true,
   showTabLabels: true,
-  selectedAppIcon: 'AppIcon',
 }
 
 export function formattedStateNumber(raw: string): string {
