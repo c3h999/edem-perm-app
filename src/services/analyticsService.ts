@@ -102,13 +102,18 @@ function detectPlatform(): 'ios' | 'android' | 'desktop' | 'web' {
 }
 
 async function rpc<T>(fnName: string, body: Record<string, unknown>): Promise<T> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    apikey: SUPABASE_ANON_KEY,
+  }
+  // Legacy JWT anon keys (eyJ...) also use Authorization Bearer; new sb_publishable_ keys use apikey only
+  if (SUPABASE_ANON_KEY.startsWith('eyJ')) {
+    headers.Authorization = `Bearer ${SUPABASE_ANON_KEY}`
+  }
+
   const res = await fetch(`${SUPABASE_URL.replace(/\/+$/, '')}/rest/v1/rpc/${fnName}`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      apikey: SUPABASE_ANON_KEY,
-      Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-    },
+    headers,
     body: JSON.stringify(body),
   })
   if (!res.ok) {
