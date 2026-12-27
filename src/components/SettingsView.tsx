@@ -1,13 +1,16 @@
+import { useRef, useState } from 'react'
 import {
   type AppSettingsState,
   type AppThemeOption,
   type MapStyleOption,
 } from '../models/edemModels'
+import { hapticSelection, hapticSoft } from '../services/telegram'
 import {
   AppGlassBackground,
   BounceToggle,
   GlassSegmentedControl,
 } from './MotionPrimitives'
+import { StatsPanelModal } from './StatsPanelModal'
 
 const THEME_TITLES: Record<AppThemeOption, string> = {
   auto: 'Авто',
@@ -29,6 +32,27 @@ export function SettingsView({
   settings: AppSettingsState
   onUpdate: (patch: Partial<AppSettingsState>) => void
 }) {
+  const [showStats, setShowStats] = useState(false)
+  const tapCountRef = useRef(0)
+  const tapTimerRef = useRef<number | null>(null)
+
+  const handleVersionTap = () => {
+    if (tapTimerRef.current) window.clearTimeout(tapTimerRef.current)
+    tapCountRef.current += 1
+    if (tapCountRef.current >= 5) {
+      tapCountRef.current = 0
+      hapticSoft()
+      setShowStats(true)
+      return
+    }
+    if (tapCountRef.current >= 3) {
+      hapticSelection()
+    }
+    tapTimerRef.current = window.setTimeout(() => {
+      tapCountRef.current = 0
+    }, 2200)
+  }
+
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>
       <AppGlassBackground />
@@ -129,7 +153,11 @@ export function SettingsView({
                 </span>
               </div>
               <div className="ios-row-divider" />
-              <div className="ios-info-row">
+              <div
+                className="ios-info-row"
+                onClick={handleVersionTap}
+                style={{ cursor: 'default' }}
+              >
                 <span>Версия</span>
                 <span style={{ color: 'var(--ios-secondary)' }} className="tabular">
                   0.5.4 (12)
@@ -139,6 +167,8 @@ export function SettingsView({
           </section>
         </div>
       </div>
+
+      {showStats && <StatsPanelModal onClose={() => setShowStats(false)} />}
     </div>
   )
 }

@@ -932,6 +932,183 @@ button {
   }
 }
 
+/* ==========================================================================
+   Secret Owner Analytics Modal (Smoked Liquid Glass + transitions.dev)
+   ========================================================================== */
+.stats-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(0, 0, 0, 0.54);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 12px;
+  padding-bottom: calc(16px + var(--safe-bottom));
+  animation: statsFadeIn 200ms var(--ease-smooth-out) both;
+}
+
+@keyframes statsFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.stats-sheet {
+  width: 100%;
+  max-width: 480px;
+  max-height: 86dvh;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
+  animation: tdModalOpen 320ms var(--ease-smooth-out) both;
+}
+
+.stats-scroll-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 2px;
+}
+
+.stats-pin-input {
+  flex: 1;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.09);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  outline: none;
+}
+
+.stats-pin-input:focus {
+  border-color: rgba(227, 30, 36, 0.85);
+}
+
+.stats-pin-input.shake {
+  animation: tdPinShake 320ms var(--ease-smooth-out);
+  border-color: #f87171;
+}
+
+@keyframes tdPinShake {
+  0% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  45% { transform: translateX(6px); }
+  70% { transform: translateX(-4px); }
+  88% { transform: translateX(2px); }
+  100% { transform: translateX(0); }
+}
+
+.stats-online-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.65);
+  animation: statsPulse 2s infinite;
+}
+
+@keyframes statsPulse {
+  0% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.65); }
+  70% { box-shadow: 0 0 0 8px rgba(74, 222, 128, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0); }
+}
+
+.stats-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.stats-kpi-card {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+}
+
+.stats-kpi-card:last-child {
+  grid-column: span 2;
+}
+
+.stats-chart-box {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  padding: 12px;
+}
+
+.stats-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 112px;
+  padding-top: 6px;
+}
+
+.stats-bar-col {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.stats-bar-track {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.stats-bar-fill {
+  width: 100%;
+  max-width: 18px;
+  border-radius: 5px 5px 2px 2px;
+  transition: height 420ms var(--ease-smooth-out), background-color 180ms ease;
+}
+
+.stats-bar-label {
+  font-size: 9.5px;
+  color: rgba(255, 255, 255, 0.6);
+  height: 12px;
+  line-height: 12px;
+  white-space: nowrap;
+}
+
+.stats-progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.stats-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 460ms var(--ease-smooth-out);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -36,6 +36,7 @@ import {
   loadRoutePathsBundle,
   type RouteTrack,
 } from './services/routePathsService'
+import { trackAppOpen, trackRouteSelect } from './services/analyticsService'
 import {
   getTelegram,
   hapticSoft,
@@ -170,8 +171,10 @@ export function App() {
     }
   }, [selectedBusId, selectedStop])
 
-  // Load bundled RoutePaths.json + weather
+  // Load bundled RoutePaths.json + weather + record visit
   useEffect(() => {
+    trackAppOpen(activeFilter)
+
     loadRoutePathsBundle()
       .then(bundle => {
         setRoutePaths(bundle.routes)
@@ -266,6 +269,7 @@ export function App() {
     setActiveFilter(next)
     setSelectedBusId(null)
     setSelectedStop(null)
+    trackRouteSelect(next)
   }
 
   const handleFilterSelectFit = (next: RouteFilter) => {
