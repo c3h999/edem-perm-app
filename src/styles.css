@@ -980,7 +980,8 @@ button {
 }
 
 .stats-pin-input {
-  flex: 1;
+  width: 100%;
+  min-width: 0;
   height: 44px;
   padding: 0 14px;
   border-radius: 13px;
@@ -990,7 +991,7 @@ button {
   font-family: inherit;
   font-size: 16px;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.1em;
   outline: none;
 }
 

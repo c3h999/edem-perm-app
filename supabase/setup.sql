@@ -69,7 +69,7 @@ create or replace function public.record_visit(
 returns void
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, extensions
 as $$
 declare
   v_visitor text := left(coalesce(nullif(trim(p_visitor_id), ''), 'anon'), 64);
@@ -128,7 +128,7 @@ create or replace function public.get_visit_stats(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, extensions
 as $$
 declare
   v_pin_hash text;

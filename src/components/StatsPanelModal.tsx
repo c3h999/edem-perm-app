@@ -266,7 +266,7 @@ export function StatsPanelModal({ onClose }: { onClose: () => void }) {
               <span>Введите секретный PIN-код владельца</span>
             </div>
 
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <input
                 type="password"
                 value={pinInput}
@@ -280,16 +280,16 @@ export function StatsPanelModal({ onClose }: { onClose: () => void }) {
                 className="spring-btn"
                 disabled={loading}
                 style={{
-                  padding: '0 18px',
+                  width: '100%',
+                  height: 44,
                   borderRadius: 13,
                   background: PERM_RED,
                   color: '#fff',
                   fontWeight: 700,
-                  fontSize: 14,
-                  flexShrink: 0,
+                  fontSize: 15,
                 }}
               >
-                {loading ? '…' : 'Войти'}
+                {loading ? 'Проверяем…' : 'Войти'}
               </button>
             </div>
 
